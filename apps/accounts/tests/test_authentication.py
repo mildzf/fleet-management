@@ -51,3 +51,37 @@ class AuthenticationTests(TestCase):
         model = get_user_model()
         model.objects.create_user(username="one", employee_number="")
         model.objects.create_user(username="two", employee_number="")
+
+    def test_temporary_password_cannot_be_reused(self):
+        self.client.force_login(self.user)
+        response = self.client.post(reverse("accounts:password_change"), {
+            "old_password": "Temporary!Pass123",
+            "new_password1": "Temporary!Pass123",
+            "new_password2": "Temporary!Pass123",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.must_change_password)
+
+    def test_staff_cannot_manage_users_or_groups(self):
+        from django.contrib.auth.models import Permission
+        self.user.is_staff = True
+        self.user.must_change_password = False
+        self.user.save()
+        self.user.user_permissions.add(*Permission.objects.filter(
+            content_type__app_label__in=["accounts", "auth"]))
+        self.client.force_login(self.user)
+        for name in ("admin:accounts_user_changelist", "admin:accounts_user_add",
+                     "admin:auth_group_changelist", "admin:auth_group_add"):
+            self.assertEqual(self.client.get(reverse(name)).status_code, 403)
+
+    def test_locked_superuser_cannot_access_admin(self):
+        admin = get_user_model().objects.create_superuser(
+            username="root", password="Temporary!Pass123")
+        self.client.force_login(admin)
+        self.assertRedirects(self.client.get(reverse("admin:index")),
+                             reverse("accounts:password_change"))
+
+    def test_logout_requires_post(self):
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(reverse("accounts:logout")).status_code, 405)
