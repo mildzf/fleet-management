@@ -59,3 +59,37 @@ def custody_limit(driver, at=None):
     at = at or timezone.now()
     counts = CustodyException.objects.filter(driver=driver, revoked_at__isnull=True, valid_from__lte=at, valid_until__gt=at).values_list("permitted_vehicle_count", flat=True)
     return max([1, *counts])
+
+@transaction.atomic
+def register_driver(*, actor, user, authorised_since, notes=""):
+    from django.contrib.auth import get_user_model
+    user = get_user_model().objects.select_for_update().get(pk=user.pk)
+    driver = DriverProfile(user=user, authorised_since=authorised_since, notes=notes)
+    require_driver_permission(actor, "drivers.add_driverprofile", driver)
+    if not user.is_active:
+        raise ValidationError("Inactive employee.")
+    driver.full_clean()
+    driver.save()
+    return driver
+
+
+@transaction.atomic
+def reinstate_driver(*, actor, driver_id, reason):
+    driver = DriverProfile.objects.select_for_update().get(pk=driver_id)
+    require_driver_permission(actor, "drivers.change_driverprofile", driver)
+    if driver.driving_status != DriverProfile.Status.SUSPENDED or not driver.user.is_active or not reason.strip():
+        raise ValidationError("Only an active employee with a suspended driving profile can be reinstated.")
+    driver.driving_status = DriverProfile.Status.ACTIVE
+    driver.notes += "\nReinstated by user %s at %s: %s" % (actor.pk, timezone.now().isoformat(), reason)
+    driver.save(update_fields=["driving_status", "notes"])
+    return driver
+
+
+@transaction.atomic
+def revoke_authorisation(*, actor, authorisation_id):
+    entry = DriverAuthorisation.objects.select_for_update().get(pk=authorisation_id)
+    require_driver_permission(actor, "drivers.change_driverauthorisation", entry.driver)
+    if entry.revoked_at is None:
+        entry.revoked_at = timezone.now()
+        entry.save(update_fields=["revoked_at"])
+    return entry
