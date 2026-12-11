@@ -4,7 +4,7 @@ from django.urls import reverse
 from django.core.files.uploadedfile import SimpleUploadedFile
 from tempfile import TemporaryDirectory
 from apps.fleet.models import VehicleDocument
-from apps.fleet.tests.test_registry import RegistryTests
+from apps.fleet.tests import test_registry
 
 
 class ManagementTests(TestCase):
@@ -27,7 +27,9 @@ class ManagementTests(TestCase):
         self.assertEqual(self.client.get(reverse("registry:document_verify", args=[1])).status_code, 405)
 
 
-class DocumentTests(RegistryTests):
+class DocumentTests(TestCase):
+    setUp = test_registry.RegistryTests.setUp
+
     def test_document_upload_verify_download(self):
         with TemporaryDirectory() as directory, override_settings(MEDIA_ROOT=directory):
             self.client.force_login(self.actor)
