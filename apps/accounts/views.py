@@ -6,10 +6,12 @@ from django.urls import reverse_lazy
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from .forms import DistinctPasswordChangeForm
 
 
 class RequiredPasswordChangeView(PasswordChangeView):
     template_name = "accounts/password_change.html"
+    form_class = DistinctPasswordChangeForm
     success_url = reverse_lazy("accounts:home")
 
     def form_valid(self, form):
