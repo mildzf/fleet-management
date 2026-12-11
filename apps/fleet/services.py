@@ -91,6 +91,8 @@ def verify_document(*, actor, document_id):
     require_vehicle_permission(actor, "fleet.change_vehicledocument", document.vehicle)
     if not document.document or (document.issued_on and document.expires_on and document.expires_on < document.issued_on):
         raise ValidationError("Invalid document.")
+    if document.verified_at is not None:
+        return document
     document.verified_by = actor
     document.verified_at = timezone.now()
     document.save(update_fields=["verified_by", "verified_at"])
