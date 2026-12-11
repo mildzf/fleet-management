@@ -51,3 +51,6 @@ class BranchDepartment(models.Model):
 
     def __str__(self):
         return f"{self.branch} / {self.department}"
+
+
+from .policies import OperationalPolicy  # noqa: E402,F401
