@@ -23,7 +23,10 @@ def eligible_to_drive(driver, category, on_date=None):
 def verify_licence(*, actor, licence_id, accepted):
     licence = DriverLicence.objects.select_for_update().get(pk=licence_id)
     require_driver_permission(actor, "drivers.change_driverlicence", licence.driver)
-    licence.verification_status = DriverLicence.Verification.VERIFIED if accepted else DriverLicence.Verification.REJECTED
+    target = DriverLicence.Verification.VERIFIED if accepted else DriverLicence.Verification.REJECTED
+    if licence.verification_status == target and licence.verified_at is not None:
+        return licence
+    licence.verification_status = target
     licence.verified_by = actor
     licence.verified_at = timezone.now()
     licence.save()
