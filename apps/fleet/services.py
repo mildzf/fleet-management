@@ -19,7 +19,11 @@ def validate_location(branch, department):
 
 @transaction.atomic
 def register_vehicle(*, actor, **fields):
+    allowed = {"fleet_number", "registration_number", "vin", "make", "model", "manufacture_year", "colour", "category", "branch", "department", "fuel_type", "fuel_tank_capacity", "current_odometer", "assignment_mode", "acquisition_date", "acquisition_cost"}
+    if not fields.keys() <= allowed:
+        raise ValidationError("Invalid registration fields.")
     vehicle = Vehicle(**fields)
+    vehicle.vin = vehicle.vin or None
     require_vehicle_permission(actor, "fleet.add_vehicle", vehicle)
     validate_location(vehicle.branch, vehicle.department)
     if not vehicle.category.is_active or not vehicle.fuel_type.is_active:
