@@ -79,3 +79,30 @@ def transfer_vehicle(*, actor, vehicle_id, branch, department=None, reason):
     vehicle.branch, vehicle.department = branch, department
     vehicle.save()
     return vehicle
+
+@transaction.atomic
+def verify_document(*, actor, document_id):
+    from .models import VehicleDocument
+    document = VehicleDocument.objects.select_for_update().get(pk=document_id)
+    require_vehicle_permission(actor, "fleet.change_vehicledocument", document.vehicle)
+    if not document.document or (document.issued_on and document.expires_on and document.expires_on < document.issued_on):
+        raise ValidationError("Invalid document.")
+    document.verified_by = actor
+    document.verified_at = timezone.now()
+    document.save(update_fields=["verified_by", "verified_at"])
+    return document
+
+
+@transaction.atomic
+def update_vehicle_details(*, actor, vehicle_id, **fields):
+    vehicle = Vehicle.objects.select_for_update().get(pk=vehicle_id)
+    require_vehicle_permission(actor, "fleet.change_vehicle", vehicle)
+    allowed = {"make", "model", "colour", "manufacture_year", "vin", "registration_number", "assignment_mode", "acquisition_date", "acquisition_cost", "fuel_tank_capacity"}
+    if not fields.keys() <= allowed or vehicle.operational_status == Vehicle.Status.RETIRED:
+        raise ValidationError("Invalid vehicle update.")
+    for key, value in fields.items():
+        setattr(vehicle, key, value)
+    vehicle.vin = vehicle.vin or None
+    vehicle.full_clean()
+    vehicle.save()
+    return vehicle
