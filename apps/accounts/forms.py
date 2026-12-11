@@ -22,9 +22,9 @@ class AccountChangeForm(UserChangeForm):
 
 
 class DistinctPasswordChangeForm(PasswordChangeForm):
-    def clean_new_password2(self):
-        password = super().clean_new_password2()
+    def clean(self):
+        cleaned = super().clean()
+        password = cleaned.get("new_password2")
         if password and self.user.check_password(password):
-            from django.core.exceptions import ValidationError
-            raise ValidationError("Choose a password different from your current password.")
-        return password
+            self.add_error("new_password2", "Choose a password different from your current password.")
+        return cleaned
