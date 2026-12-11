@@ -2,6 +2,8 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_http_methods
+from django.views.decorators.cache import never_cache
+from django.db import IntegrityError, transaction
 from .forms import VehicleRegistrationForm, VehicleDetailsForm, VehicleDocumentForm
 from .models import Vehicle, VehicleDocument
 from .services import register_vehicle, update_vehicle_details, verify_document, require_vehicle_permission
@@ -15,14 +17,18 @@ def admin_only(request):
 def process_form(request, form, title, action):
     if request.method == "POST" and form.is_valid():
         try:
-            action(**form.cleaned_data)
+            with transaction.atomic():
+                action(**form.cleaned_data)
         except ValidationError as exc:
             form.add_error(None, ValidationError(exc.messages))
+        except IntegrityError:
+            form.add_error(None, "The record conflicts with existing data. Refresh and try again.")
         else:
             return redirect("registry:index")
     return render(request, "registry/form.html", {"form": form, "heading": title})
 
 
+@never_cache
 @login_required
 def index(request):
     admin_only(request)
@@ -30,6 +36,7 @@ def index(request):
     return render(request, "registry/index.html", {"vehicles": Vehicle.objects.all(), "documents": VehicleDocument.objects.all(), "drivers": DriverProfile.objects.all(), "licences": DriverLicence.objects.all(), "authorisations": DriverAuthorisation.objects.all()})
 
 
+@never_cache
 @login_required
 @require_http_methods(["GET", "POST"])
 def vehicle_create(request):
@@ -37,6 +44,7 @@ def vehicle_create(request):
     return process_form(request, VehicleRegistrationForm(request.POST if request.method == "POST" else None), "Register vehicle", lambda **data: register_vehicle(actor=request.user, **data))
 
 
+@never_cache
 @login_required
 @require_http_methods(["GET", "POST"])
 def vehicle_edit(request, pk):
@@ -45,6 +53,7 @@ def vehicle_edit(request, pk):
     return process_form(request, VehicleDetailsForm(request.POST if request.method == "POST" else None, instance=vehicle), "Edit vehicle", lambda **data: update_vehicle_details(actor=request.user, vehicle_id=pk, **data))
 
 
+@never_cache
 @login_required
 @require_http_methods(["GET", "POST"])
 def document_create(request):
@@ -57,14 +66,20 @@ def document_create(request):
     return process_form(request, VehicleDocumentForm(request.POST if request.method == "POST" else None, request.FILES if request.method == "POST" else None), "Upload vehicle document", save)
 
 
+@never_cache
 @login_required
 @require_http_methods(["POST"])
 def document_verify(request, pk):
     admin_only(request)
-    verify_document(actor=request.user, document_id=get_object_or_404(VehicleDocument, pk=pk).pk)
+    from django.http import HttpResponseBadRequest
+    try:
+        verify_document(actor=request.user, document_id=get_object_or_404(VehicleDocument, pk=pk).pk)
+    except ValidationError:
+        return HttpResponseBadRequest("Document cannot be verified.")
     return redirect("registry:index")
 
 
+@never_cache
 @login_required
 @require_http_methods(["GET"])
 def document_download(request, pk):
