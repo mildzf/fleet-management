@@ -1,0 +1,3 @@
+# Approved architecture baseline (SRS v2.0)
+
+Single company, multiple branches and departments. Django modular monolith, DRF, templates, Bootstrap 5, vanilla JS, online-only PWA. SQLite development; MySQL/InnoDB production. Custom user before first migration; scoped roles and server-side permissions. Vehicle custody separate from assignment and operational condition. Atomic OTP handovers, configurable self-service and direct handovers, key records, versioned inspections, immutable submitted records, weighted-average fuel stock ledger, maintenance clearance, audit trail. No secrets or customer data in this public repository. This summary is not the full SRS.
