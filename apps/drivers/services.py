@@ -12,6 +12,7 @@ def require_driver_permission(actor, permission, driver):
 
 
 def eligible_to_drive(driver, category, on_date=None):
+    driver = DriverProfile.objects.select_related("user").get(pk=driver.pk)
     day = on_date or timezone.localdate()
     if not driver.user.is_active or driver.user.must_change_password or driver.driving_status != DriverProfile.Status.ACTIVE or driver.authorised_since > day or not category.is_active:
         return False
@@ -33,6 +34,7 @@ def verify_licence(*, actor, licence_id, accepted):
 def authorise_driver(*, actor, driver, category, licence, valid_from, valid_until=None, restrictions=""):
     driver = DriverProfile.objects.select_for_update().get(pk=driver.pk)
     require_driver_permission(actor, "drivers.add_driverauthorisation", driver)
+    licence = DriverLicence.objects.select_for_update().get(pk=licence.pk)
     if licence.driver_id != driver.pk or licence.verification_status != DriverLicence.Verification.VERIFIED or not category.is_active or not licence.issued_on <= valid_from <= licence.expires_on:
         raise ValidationError("A valid verified licence belonging to the driver is required.")
     entry = DriverAuthorisation(driver=driver, vehicle_category=category, licence=licence, valid_from=valid_from, valid_until=valid_until, authorised_by=actor, restrictions=restrictions)
