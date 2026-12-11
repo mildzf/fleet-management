@@ -38,3 +38,13 @@ class EligibilityTests(TestCase):
         CustodyException.objects.create(driver=self.driver, permitted_vehicle_count=2, valid_from=now, valid_until=now+timedelta(hours=1), reason="Approved", approved_by=self.actor)
         self.assertEqual(custody_limit(self.driver, now), 2)
         self.assertEqual(custody_limit(self.driver, now+timedelta(hours=2)), 1)
+
+    def test_reinstatement_and_revocation(self):
+        from apps.drivers.services import reinstate_driver, revoke_authorisation
+        entry = self.authorise()
+        suspend_driver(actor=self.actor, driver_id=self.driver.pk, reason="Review")
+        self.assertFalse(eligible_to_drive(self.driver, self.category))
+        reinstate_driver(actor=self.actor, driver_id=self.driver.pk, reason="Cleared")
+        self.assertTrue(eligible_to_drive(self.driver, self.category))
+        revoke_authorisation(actor=self.actor, authorisation_id=entry.pk)
+        self.assertFalse(eligible_to_drive(self.driver, self.category))
