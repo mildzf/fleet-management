@@ -1,12 +1,14 @@
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_http_methods
+from django.views.decorators.cache import never_cache
 from apps.fleet.management_views import admin_only, process_form
 from .forms import DriverRegistrationForm, DriverLicenceForm, DriverAuthorisationForm, ReasonForm
 from .models import DriverProfile, DriverLicence, DriverAuthorisation
 from .services import register_driver, require_driver_permission, verify_licence, authorise_driver, suspend_driver, reinstate_driver, revoke_authorisation
 
 
+@never_cache
 @login_required
 @require_http_methods(["GET", "POST"])
 def manage(request, action, pk=None):
@@ -32,6 +34,7 @@ def manage(request, action, pk=None):
     raise Http404
 
 
+@never_cache
 @login_required
 @require_http_methods(["POST"])
 def verify(request, pk):
@@ -40,6 +43,7 @@ def verify(request, pk):
     return redirect("registry:index")
 
 
+@never_cache
 @login_required
 @require_http_methods(["POST"])
 def revoke(request, pk):
