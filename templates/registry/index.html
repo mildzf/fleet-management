@@ -1,0 +1,15 @@
+{% extends "layouts/base.html" %}
+{% block content %}
+<h1>Fleet registry</h1>
+<p><a href="{% url 'registry:vehicle_create' %}">Register vehicle</a> | <a href="{% url 'registry:document_create' %}">Upload document</a> | <a href="{% url 'registry:driver_action' 'register' %}">Register driver</a> | <a href="{% url 'registry:driver_action' 'licence' %}">Record licence</a> | <a href="{% url 'registry:driver_action' 'authorise' %}">Authorise driver</a></p>
+<h2>Vehicles</h2>
+{% for vehicle in vehicles %}<p>{{ vehicle }} — {{ vehicle.operational_status }} <a href="{% url 'registry:vehicle_edit' vehicle.pk %}">Edit</a></p>{% endfor %}
+<h2>Documents</h2>
+{% for document in documents %}<p>{{ document.vehicle }} — {{ document.document_type }} <a href="{% url 'registry:document_download' document.pk %}">Download</a></p>{% if not document.verified_at %}<form method="post" action="{% url 'registry:document_verify' document.pk %}">{% csrf_token %}<button>Verify</button></form>{% endif %}{% endfor %}
+<h2>Drivers</h2>
+{% for driver in drivers %}<p>{{ driver }} — {{ driver.driving_status }} <a href="{% url 'registry:driver_object_action' 'suspend' driver.pk %}">Suspend</a> <a href="{% url 'registry:driver_object_action' 'reinstate' driver.pk %}">Reinstate</a></p>{% endfor %}
+<h2>Licences</h2>
+{% for licence in licences %}<p>{{ licence.driver }} — {{ licence.verification_status }}</p><form method="post" action="{% url 'registry:licence_verify' licence.pk %}">{% csrf_token %}<button>Verify</button></form>{% endfor %}
+<h2>Authorisations</h2>
+{% for entry in authorisations %}<p>{{ entry.driver }} — {{ entry.vehicle_category }}</p>{% if not entry.revoked_at %}<form method="post" action="{% url 'registry:authorisation_revoke' entry.pk %}">{% csrf_token %}<button>Revoke</button></form>{% endif %}{% endfor %}
+{% endblock %}
