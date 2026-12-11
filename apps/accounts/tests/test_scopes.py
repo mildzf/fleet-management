@@ -77,3 +77,23 @@ class ScopeTests(TestCase):
             self.grant()
         with self.assertRaises(PermissionDenied):
             grant_role(actor=self.user, user=self.user, group=self.group, is_global=True)
+
+    def test_disabled_pair_denies_view_level_permission(self):
+        from apps.accounts.permissions import active_assignments
+        self.grant(branch=self.a, department=self.d)
+        self.link.is_active = False
+        self.link.save()
+        self.assertFalse(active_assignments(self.user, self.permission).exists())
+        self.assertFalse(filter_scoped_queryset(BranchDepartment.objects.all(), self.user, self.permission).exists())
+
+    def test_inactive_branch_cannot_be_granted(self):
+        self.a.is_active = False
+        self.a.save()
+        with self.assertRaises(ValidationError):
+            self.grant(branch=self.a)
+
+    def test_multiple_scopes_do_not_create_cross_product(self):
+        self.grant(branch=self.a, department=self.e)
+        self.grant(branch=self.b, department=self.d)
+        self.assertFalse(has_scoped_permission(self.user, self.permission, branch_id=self.a.pk, department_id=self.d.pk))
+        self.assertEqual(filter_scoped_queryset(BranchDepartment.objects.all(), self.user, self.permission).count(), 2)
