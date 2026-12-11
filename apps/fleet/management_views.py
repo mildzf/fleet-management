@@ -26,7 +26,8 @@ def process_form(request, form, title, action):
 @login_required
 def index(request):
     admin_only(request)
-    return render(request, "registry/index.html", {"vehicles": Vehicle.objects.all(), "documents": VehicleDocument.objects.all()})
+    from apps.drivers.models import DriverProfile, DriverLicence, DriverAuthorisation
+    return render(request, "registry/index.html", {"vehicles": Vehicle.objects.all(), "documents": VehicleDocument.objects.all(), "drivers": DriverProfile.objects.all(), "licences": DriverLicence.objects.all(), "authorisations": DriverAuthorisation.objects.all()})
 
 
 @login_required
