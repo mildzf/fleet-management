@@ -1,2 +1,9 @@
-# No routes or views are exposed at this stage.
-urlpatterns = []
+from django.contrib import admin
+from django.urls import include, path
+from apps.accounts.views import me
+
+urlpatterns = [
+    path("admin/", admin.site.urls),
+    path("api/v1/auth/me/", me, name="auth-me"),
+    path("", include("apps.accounts.urls")),
+]
