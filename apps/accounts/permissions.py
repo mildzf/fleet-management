@@ -1,12 +1,16 @@
-from django.db.models import Q
+from django.db.models import Q, Exists, OuterRef
 from django.utils import timezone
 from rest_framework.permissions import BasePermission
 from .scopes import RoleAssignment
 
 
 def active_assignments(user, permission):
+    if not isinstance(permission, str) or permission.count(".") != 1:
+        return RoleAssignment.objects.none()
     app_label, codename = permission.split(".", 1)
     now = timezone.now()
+    from apps.organisation.models import BranchDepartment
+    active_pair = BranchDepartment.objects.filter(branch_id=OuterRef("branch_id"), department_id=OuterRef("department_id"), is_active=True)
     return RoleAssignment.objects.filter(
         user=user, revoked_at__isnull=True, valid_from__lte=now,
         group__permissions__content_type__app_label=app_label,
@@ -14,6 +18,8 @@ def active_assignments(user, permission):
     ).filter(Q(valid_until__isnull=True) | Q(valid_until__gt=now)).filter(
         Q(branch__isnull=True) | Q(branch__is_active=True),
         Q(department__isnull=True) | Q(department__is_active=True),
+    ).annotate(active_pair=Exists(active_pair)).filter(
+        Q(branch__isnull=True) | Q(department__isnull=True) | Q(active_pair=True)
     ).distinct()
 
 
