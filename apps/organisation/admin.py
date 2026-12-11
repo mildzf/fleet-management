@@ -38,3 +38,8 @@ class UnitAdmin(OrganisationAdmin):
 class BranchDepartmentAdmin(OrganisationAdmin):
     list_display = ("branch", "department", "is_active")
     list_filter = ("branch", "department", "is_active")
+
+
+from .policies import OperationalPolicy  # noqa: E402
+
+admin.site.register(OperationalPolicy, OrganisationAdmin)
