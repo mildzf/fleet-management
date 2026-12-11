@@ -28,6 +28,10 @@ class RoleAssignment(models.Model):
 
     def clean(self):
         super().clean()
+        if self.branch_id and not self.branch.is_active:
+            raise ValidationError("Branch is inactive.")
+        if self.department_id and not self.department.is_active:
+            raise ValidationError("Department is inactive.")
         if self.branch_id and self.department_id:
             from apps.organisation.models import BranchDepartment
             if not BranchDepartment.objects.filter(branch_id=self.branch_id, department_id=self.department_id, is_active=True).exists():
